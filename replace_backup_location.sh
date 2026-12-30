@@ -15,14 +15,21 @@
 OLD_BACKUP_LOCATION=
 NEW_BACKUP_LOCATION=
 
-BACKUP_CFG_FILES=$(grep -l -m 1 $OLD_BACKUP_LOCATION /var/www/vhosts/*/.appdata/backups/*)
-APP_CFG_FILES=$(grep -l -m 1 $OLD_BACKUP_LOCATION /var/www/vhosts/*/.appdata/current/*)
+# Refuse to run (and especially to clear the Installatron cache below)
+# until both location IDs are set to plain numbers.
+if ! [[ $OLD_BACKUP_LOCATION =~ ^[0-9]+$ && $NEW_BACKUP_LOCATION =~ ^[0-9]+$ ]]; then
+    echo "Set OLD_BACKUP_LOCATION and NEW_BACKUP_LOCATION to numeric location IDs first." >&2
+    exit 1
+fi
+
+BACKUP_CFG_FILES=$(grep -l -m 1 -E "bkloc:${OLD_BACKUP_LOCATION}([^0-9]|$)" /var/www/vhosts/*/.appdata/backups/*)
+APP_CFG_FILES=$(grep -l -m 1 -E "bkloc:${OLD_BACKUP_LOCATION}([^0-9]|$)" /var/www/vhosts/*/.appdata/current/*)
 CFG_FILES="$BACKUP_CFG_FILES"$'\n'"$APP_CFG_FILES"
 
 echo "Replacing backup locations for all backups and apps"
 for cfg_file in $CFG_FILES
 do
-    sed -i "s/$OLD_BACKUP_LOCATION/$NEW_BACKUP_LOCATION/g" $cfg_file
+    sed -i -E "s/bkloc:${OLD_BACKUP_LOCATION}([^0-9]|$)/bkloc:${NEW_BACKUP_LOCATION}\\1/g" "$cfg_file"
 done
 
 echo "Running Installatron Cache Update"
